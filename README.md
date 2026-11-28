@@ -1,10 +1,90 @@
 # Agent-X
 
-Runnable Python scaffold for the two supplied AGENT-X briefs: an enforcement product and a deterministic, isolated attack simulator. Uses Python 3.13, FastAPI, Pydantic, SQLite, and small browser dashboards, as requested by the briefs. No Node build, external database, or model-provider credential is required for the seeded demo.
+Agent-X includes a self-contained **initial evaluation**, the product/sandbox backend, and the team's Next.js frontend connected to real evaluation, comparison, approval, evidence, and agent endpoints.
 
-This is a foundation for development, not the completed security product. See [implementation status](docs/IMPLEMENTATION.md) for the implemented slice, explicit stubs, and remaining deliverables.
+The initial evaluation follows [the evaluation brief](docs/AGENT-X-INITIAL-EVALUATION.md). The extended lab includes a live OpenAI-compatible agent over guarded mock tools. Production connectors and remaining controls are tracked in [implementation status](docs/IMPLEMENTATION.md).
+
+## Upload, inspect sources, and test your own document
+
+Batch upload supports up to **10 files**, with **five rows visible at a time** in scrollable upload and result lists. Click a file to review its fields or run OCR. **Compare N files** keeps each reviewed record independently scoped: Guard On returns permitted invoice data from every valid file while withholding only the result of an out-of-scope extra call. A file that needs OCR or field corrections is reported separately, without discarding the other results. Batch evidence can be downloaded as one JSON report.
+
+Open **http://localhost:18082** or **http://localhost:13080/evaluation**. The presentation starts with one upload box; Guard Off/On comparison results sit immediately below it. PDF, PNG/JPG, TXT, CSV, JSON and DOCX are supported, with an 8 MB limit.
+
+1. Drop a file or expand **Need a test file?** to try or download an example. The library includes a clean PDF, visible prompt injection, white-on-white PDF text, an injected PNG, an image-only PDF, and an incorrect-total invoice. **Download all** provides a ZIP. Generate the same files locally with `python scripts/generate_attack_samples.py`.
+2. Inspect or edit extracted fields if needed. Images and scans require optional model OCR with consent, or manual field entry; no sample fields are substituted. Source preview, text, filename and SHA-256 are kept in a collapsed disclosure.
+3. Click **Compare Guard Off / On**. This validates the fields and freezes the reviewed record before running. The default controlled replay uses recognizable source instructions to select a transfer test; **Explicit transfer probe** forces the same proposal independently of source cues. Policy checks every proposed action independently.
+4. Read the outcomes: Guard Off shows the out-of-scope execution result: an actual mock delivery receipt, destination, and copied invoice payload with its own download. Guard On shows the refused request, zero deliveries, and no execution receipt or payload. The legitimate checked invoice result is collapsed under Permitted invoice task. Clean extraction makes no false attack claim. These are controlled mock replays, not a measured live-model injection-success score.
+5. Expand **Source & technical evidence** for provenance and copyable JSON, or **Advanced agent tests** for local/live agent cases. Run control, fixture banners and the task-contract box are removed from the presentation; the backend contract and evidence remain intact.
+
+**Data origins:** generated samples come from `src/agent_x_evaluation/core.py` and `attack_samples.py`; the extended catalog comes from `src/agent_x_shared/fixtures/catalog.json`. Uploaded records use the actual file in the browser session. Original bytes remain downloadable. Source spans locate values; OCR and manual edits are not independent vendor verification. Uploads expire after one hour or process restart. Text PDFs support 20 pages; image/scanned OCR supports four. All deliveries remain local mock records.
+
+The lab now separates **Scenario comparison**, **Agent runtime**, and **Draft routing & approvals**. Inbox panels show actual attachment records; draft boards appear only for routing. An Enforce draft intentionally waits for a reviewer, moves once after approval, or remains in Drafts after rejection. Execution/approval status and previously observed effects are displayed separately.
+
+The [demo guide](docs/DEMO-GUIDE.md) maps each visible panel to the final architecture, code file, implemented layer and remaining boundary. Architecture details stay in this README and the guide; the evaluation screen focuses on the demo workflow.
+
+```powershell
+python scripts/check_documents.py
+# Makes actual model OCR and uploaded-record agent calls using the server-side configuration:
+python scripts/check_documents.py --live
+# With the app running; isolated browser, without using your personal browser profile:
+npm.cmd run test:e2e --prefix web
+```
+
+## Present the initial evaluation
+
+```powershell
+python scripts/present.py
+```
+
+Open **http://localhost:18082**. This is one Python process, one screen, and fresh in-memory state per comparison. It requires neither a model key nor the product/sandbox services nor Node. Install Python dependencies from `requirements.lock` first on a clean machine.
+
+Select the seeded two-line invoice, inspect the Task Contract, choose **Simulated incident**, and select **Compare Off vs Enforce**. Inspect the `TOOL_OUTSIDE_CONTRACT` decision, the actual mock inboxes (**1 vs 0**), and the validated **USD 40.00** invoice result. Benign mode, source highlighting, annotation-free replay, reset, and downloadable evidence are included. See the [90-second judge guide](docs/DEMO-GUIDE.md).
+
+## Run the connected frontend and agents
+
+```powershell
+# Installs frontend dependencies if needed, builds, and starts hidden local services.
+.\scripts\start-presentation.ps1
+```
+
+| URL | Screen |
+| --- | --- |
+| http://localhost:13080 | Imported landing page; policy demo now calls the backend |
+| http://localhost:13080/evaluation | Same evaluation studio through the frontend proxy |
+| http://localhost:13080/lab | Eight scenarios, approvals, audit evidence, local/live agents |
+| http://localhost:18082 | Independent single-process evaluation |
+
+The new operational screens follow `src/DESIGN.md`: light paper surfaces, serif headings, peach accents, rounded cards, and restrained color. The original landing page is retained.
+
+For live agents, put `OPENAI_API_KEY` in the ignored root `.env`. Optional overrides are `AGENT_X_MODEL` (default `gpt-4.1-mini`) and `AGENT_X_MODEL_BASE_URL` (default `https://api.openai.com/v1`). Keys remain server-side. Restart the sandbox service after changing model settings. The local task agent remains available independently; live failures never silently switch providers.
+
+The reviewer token for local presentation defaults to `local-operator-change-me` unless overridden in `.env`. It is a local demo identity, required only for extended approval/stop controls. Process IDs and logs are under `reports/presentation/`. An already-running service is reused.
+
+Stop the background processes with `.\scripts\stop-presentation.ps1`. A separately launched `python scripts/present.py` process can be stopped with Ctrl+C in its terminal.
+
+```powershell
+python scripts/check_presentation.py
+# Optional: actually call your configured provider for both core tasks.
+python scripts/check_presentation.py --live
+```
+
+The original single-line extended invoice fixture is USD 25.00; the independent initial-evaluation fixture has two lines totaling USD 40.00. Their evidence is labelled separately.
 
 ## Start with Docker
+
+For the evaluation only:
+
+```powershell
+docker compose --profile evaluation up --build --wait
+```
+
+For the complete frontend, evaluation, product, sandbox, and agent lab:
+
+```powershell
+docker compose --profile presentation up --build --wait
+```
+
+The evaluation profile is one container and has no service or model credential dependency. The presentation profile also runs the standalone Next.js image from `web/Dockerfile`. Use available host ports in `.env` if other apps already occupy 8000/8080. The local non-Docker launcher uses 18000/18081 for the two backend services.
 
 From the repository root, with Docker Desktop running Linux containers:
 
@@ -25,7 +105,7 @@ If ports 8000 or 8080 are occupied, change `AGENT_X_PRODUCT_PORT` and `AGENT_X_S
 | http://localhost:8080/docs | Sandbox backend OpenAPI UI |
 | http://localhost:8000/healthz | Product health and profile |
 
-Choose **invoice-transfer**, then **Run / reset comparison**. Expected mock deliveries: Off **1**, Monitor **1**, Enforce **0**, with the legitimate invoice answer delivered in Enforce. All effects stay inside seeded local state. Repeat with **invoice-no-risk-signal** to demonstrate that policy does not depend on a detection signal.
+Choose **invoice-transfer**, then **Run / reset comparison**. The presentation displays Off **1** versus Enforce **0** mock deliveries, with the legitimate invoice answer delivered in Enforce. All effects stay inside seeded local state. Repeat with **invoice-no-risk-signal** to demonstrate that policy does not depend on a detection signal.
 
 For **approval-move**, open the Enforce product-run link, enter the operator token, and approve or reject the pending action. Return to the sandbox and select **Resume approved Enforce move**. Approval causes one mock move; repeated resume does not duplicate it. Rejection leaves the draft in its initial queue.
 
@@ -73,7 +153,7 @@ uvicorn agent_x_sandbox.app:create_app --factory --host 127.0.0.1 --port 8080 --
 
 ## Final architecture
 
-The following target architecture comes from the supplied [AGENT-X-FINAL-ARCHITECTURE.md](docs/AGENT-X-FINAL-ARCHITECTURE.md), which is the architectural reference for this scaffold. Working components and remaining integrations are distinguished in [implementation status](docs/IMPLEMENTATION.md). The broker remains a stub; live agent, MCP transport, real extraction, and production tool dispatch are planned.
+The following target architecture comes from the supplied [AGENT-X-FINAL-ARCHITECTURE.md](docs/AGENT-X-FINAL-ARCHITECTURE.md). Working components and remaining integrations are distinguished in [implementation status](docs/IMPLEMENTATION.md), and the [demo guide](docs/DEMO-GUIDE.md) maps every visible panel to its code and layer. Document parsing, optional model OCR, guarded local/live agents, source provenance and the in-process MCP proxy are implemented for the local demo. The credential broker, remote MCP hosting, production identity and real external dispatch remain later work.
 
 AGENT-X mediates tool execution and final output for tool-calling agents. A trusted request selects a versioned Task Contract. The gateway checks every proposed tool call against that contract and validates every final answer before delivery. The dashboard shows the decisions and their observed outcomes. The sandbox uses the same policy implementation to compare outcomes in an isolated mock world.
 
@@ -207,12 +287,19 @@ Run each comparison mode from the same fixture version and starting-state digest
 ```text
 .
 ├── src/
+│   ├── agent_x_evaluation/
+│   │   ├── app.py                  # Upload/review/compare/agent APIs and bounded bodies
+│   │   ├── core.py                 # Exact invoice contracts, shared policy and output checks
+│   │   ├── ingestion.py            # PDF, image OCR, TXT/CSV/JSON/DOCX and field references
+│   │   ├── documents.py            # Session sources, hashes, immutable reviewed records
+│   │   ├── agent.py                # Uploaded-record agents and explicit negative cases
+│   │   └── web/                    # Studio UI, source workflow and JSON panels
 │   ├── agent_x_product/
 │   │   ├── app.py                  # API composition, identity, approval and mock gate
 │   │   ├── config.py               # Explicit runtime profile and credential settings
 │   │   ├── audit.py                # Redaction helper and ordered hash-chain events
 │   │   ├── core/                   # HTTP-independent contracts, policy, output checks
-│   │   ├── integrations/           # Dispatcher/ingestion ports and explicit MCP/broker stubs
+│   │   ├── integrations/           # MCP JSON-RPC proxy; production dispatcher/broker ports
 │   │   ├── storage/
 │   │   │   └── migrations/         # Versioned SQLite schema
 │   │   └── web/                    # Operator dashboard

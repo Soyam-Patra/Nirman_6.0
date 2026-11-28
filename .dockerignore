@@ -1,5 +1,8 @@
 .git
 .venv
+.runtime-deps
+tmp
+output
 .env
 .env.*
 !.env.example
@@ -11,3 +14,6 @@ reports
 build
 dist
 .coverage
+web/node_modules
+web/.next
+**/*.tsbuildinfo
